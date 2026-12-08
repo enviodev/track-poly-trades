@@ -37,7 +37,6 @@ bun run index.ts
 
 - [Polymarket Whale Tracker](https://github.com/enviodev/poly-whale-tracker) - terminal UI for large Polymarket trades
 - [Polymarket Indexer](https://github.com/enviodev/polymarket-indexer) - full HyperIndex indexer for Polymarket events
-- [Track Polymarket Trades blog post](https://docs.envio.dev/blog/track-polymarket-trades-hypersync) - step-by-step walkthrough of how this script works
 
 ## Documentation
 
