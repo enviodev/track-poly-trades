@@ -8,7 +8,7 @@ A lightweight script that listens for real-time Polymarket trade activity using 
 
 - Connects to the Polygon HyperSync endpoint
 - Listens for new blocks in real-time
-- Queries exchange contract logs for `OrderFilled` events
+- Queries Polymarket's CTF Exchange V2 contracts for `OrderFilled` events
 - Decodes events using [viem](https://viem.sh) and prints `[BUY]` trade lines
 
 ## What is HyperSync?

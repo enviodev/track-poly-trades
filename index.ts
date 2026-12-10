@@ -5,13 +5,21 @@ import {
 } from "@envio-dev/hypersync-client";
 import { decodeEventLog } from "viem";
 
+// Polymarket CTF Exchange V2 (standard, neg-risk and a third instance).
+// The V1 exchanges (0x4bfb41d5..., 0xc5d563a3...) stopped emitting OrderFilled
+// around Polygon block 86,122,000.
 export const EXCHANGE_ADDRESSES = [
-  "0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e",
-  "0xc5d563a36ae78145c45a50134d48a1215220f80a",
+  "0xe111180000d2663c0091e4f400237545b87b996b",
+  "0xe2222d279d744050d28e00520010520000310f59",
+  "0xe2222d002000ba0053cef3375333610f64600036",
 ].map((a) => a.toLowerCase());
 
+// keccak256("OrderFilled(bytes32,address,address,uint8,uint256,uint256,uint256,uint256,bytes32,bytes32)")
 const ORDER_FILLED_TOPIC =
-  "0xd0a08e8c493f9c94f29311604c9de1b4e8c8d4c06bd0c789af57f2d65bfec0f6".toLowerCase();
+  "0xd543adfd945773f1a62f74f0ee55a5e3b9b1a28262980ba90b1a89f2ea84d8ee".toLowerCase();
+
+// V2 OrderFilled carries an explicit side: BUY = 0, SELL = 1.
+const SIDE_BUY = 0;
 
 const ORDER_FILLED_ABI = {
   anonymous: false,
@@ -36,14 +44,14 @@ const ORDER_FILLED_ABI = {
     },
     {
       indexed: false,
-      internalType: "uint256",
-      name: "makerAssetId",
-      type: "uint256",
+      internalType: "uint8",
+      name: "side",
+      type: "uint8",
     },
     {
       indexed: false,
       internalType: "uint256",
-      name: "takerAssetId",
+      name: "tokenId",
       type: "uint256",
     },
     {
@@ -63,6 +71,18 @@ const ORDER_FILLED_ABI = {
       internalType: "uint256",
       name: "fee",
       type: "uint256",
+    },
+    {
+      indexed: false,
+      internalType: "bytes32",
+      name: "builder",
+      type: "bytes32",
+    },
+    {
+      indexed: false,
+      internalType: "bytes32",
+      name: "metadata",
+      type: "bytes32",
     },
   ],
   name: "OrderFilled",
@@ -84,7 +104,7 @@ function formatRatio(numerator: bigint, denominator: bigint, precision = 6): str
 }
 
 async function fetchOrderFilledEvents(client: HypersyncClient, height: number) {
-  // Topic0: 0xd0a08e8c493f9c94f29311604c9de1b4e8c8d4c06bd0c789af57f2d65bfec0f6
+  // Topic0: 0xd543adfd945773f1a62f74f0ee55a5e3b9b1a28262980ba90b1a89f2ea84d8ee
 
   const query: Query = {
     fromBlock: height,
@@ -122,16 +142,12 @@ async function fetchOrderFilledEvents(client: HypersyncClient, height: number) {
       continue;
     }
 
-    const { makerAssetId, makerAmountFilled, takerAmountFilled, maker, taker } =
-      decoded.args as {
-        makerAssetId: bigint;
-        makerAmountFilled: bigint;
-        takerAmountFilled: bigint;
-        maker: string;
-        taker: string;
-      };
+    const { side, makerAmountFilled, takerAmountFilled, maker, taker } =
+      decoded.args;
 
-    if (makerAssetId === 0n) {
+    // BUY: the maker pays collateral (makerAmountFilled) for outcome tokens
+    // (takerAmountFilled), so the price per share is maker / taker.
+    if (side === SIDE_BUY) {
       const pricePerShare = formatRatio(makerAmountFilled, takerAmountFilled);
       console.log(
         `[BUY] block=${log.blockNumber} tx=${log.transactionHash} maker=${maker} taker=${taker} pricePerShare=${pricePerShare}`,
